@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Duelo Yu-Gi-Oh! Base</title>
+    <style>
+        :root {
+            --bg-color: #1a1a2e;
+            --board-bg: #16213e;
+            --zone-border: #0f3460;
+            --text-color: #e94560;
+            --card-width: 80px;
+            --card-height: 116px;
+            --font-main: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: #fff;
+            font-family: var(--font-main);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* --- Panel de Información --- */
+        #info-panel {
+            background-color: #0f3460;
+            padding: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--text-color);
+            z-index: 10;
+        }
+
+        .player-info {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .life-points {
+            font-size: 24px;
+            font-weight: bold;
+            color: #4ade80; /* Verde brillante */
+            text-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
+        }
+
+        #phase-display {
+            font-size: 20px;
+            font-weight: bold;
+            text-transform: uppercase;
+            color: #facc15; /* Amarillo brillante */
+            letter-spacing: 2px;
+        }
+
+        #next-phase-btn {
+            background-color: var(--text-color);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        #next-phase-btn:hover {
+            background-color: #d63350;
+        }
+        
+        #next-phase-btn:active {
+            transform: scale(0.95);
+        }
+
+        #next-phase-btn:disabled {
+            background-color: #666;
+            cursor: not-allowed;
+            color: #ccc;
+        }
+
+        /* --- Tablero de Juego --- */
+        #game-board {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            background: radial-gradient(circle at center, #16213e 0%, #0d1117 100%);
+            position: relative;
+        }
+
+        /* Línea divisoria central */
+        #game-board::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 5%;
+            right: 5%;
+            height: 2px;
+            background: rgba(233, 69, 96, 0.3); /* Línea roja semi-transparente */
+            transform: translateY(-50%);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* --- Zonas de Jugadores --- */
+        .player-area {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 1;
+        }
+
+        .opponent-area {
+            transform: rotate(180deg); /* Voltear el tablero del oponente */
+        }
+        
+        .opponent-area .card-content {
+            transform: rotate(180deg); /* Volver a voltear el contenido para que se lea */
+        }
+
+        .zone-row {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        /* --- Diseño de las Zonas --- */
+        .zone {
+            width: var(--card-width);
+            height: var(--card-height);
+            border: 2px dashed rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            background-color: rgba(0, 0, 0, 0.3);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            transition: border-color 0.2s, background-color 0.2s;
+        }
+
+        .zone.monster-zone { border-color: rgba(200, 150, 50, 0.3); }
+        .zone.spell-zone { border-color: rgba(50, 150, 150, 0.349); }
+        .zone.deck-zone { border: 2px solid rgba(150, 50, 50, 0.5); background-color: rgba(50, 10, 10, 0.5); }
+        .zone.graveyard-zone { border: 2px solid rgba(100, 100, 100, 0.5); background-color: rgba(30, 30, 30, 0.5); }
+
+        .zone-label {
+            position: absolute;
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.3);
+            pointer-events: none;
+            user-select: none;
+        }
+
+        /* Zonas Especiales (Deck/Graveyard) al lado */
+        .field-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+        }
+        
+        .side-zones {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        /* --- Mano --- */
+        .hand {
+            display: flex;
+            justify-content: center;
+            gap: -20px; /* Cartas solapadas */
+            min-height: calc(var(--card-height) + 20px);
+            padding-top: 10px;
+            /* background-color: rgba(255,255,255,0.05); Debug background */
+        }
+
+        /* --- Diseño de Carta --- */
+        .card {
+            width: var(--card-width);
+            height: var(--card-height);
+            border-radius: 5px;
+            border: 2px solid #333;
+            background-color: #e0e0e0;
+            color: black;
+            display: flex;
+            flex-direction: column;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s, z-index 0s;
+            position: relative;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.5);
+            user-select: none;
+        }
+
+        .card:hover {
+            transform: translateY(-10px) scale(1.05);
+            box-shadow: 0 10px 15px rgba(0,0,0,0.8);
+            z-index: 100 !important;
+        }
+
+        .card.selected {
+            box-shadow: 0 0 10px 3px #facc15;
+            border-color: #facc15;
+            transform: translateY(-15px) scale(1.1);
+            z-index: 110 !important;
+        }
+
+        /* Tipos de carta */
+        .card[data-type="monster"] { background: linear-gradient(to bottom, #d4a373, #faedcd); border-color: #8c6239; }
+        .card[data-type="spell"] { background: linear-gradient(to bottom, #4ade80, #bbf7d0); border-color: #166534; }
+        .card[data-type="trap"] { background: linear-gradient(to bottom, #f472b6, #fbcfe8); border-color: #be185d; }
+        
+        /* Carta boca abajo */
+        .card.face-down {
+            background: linear-gradient(135deg, #4f2113 25%, #6a2c1a 25%, #6a2c1a 50%, #4f2113 50%, #4f2113 75%, #6a2c1a 75%, #6a2c1a 100%);
+            background-size: 20px 20px;
+            border: 3px solid #3a170d;
+        }
+        
+        .card.face-down .card-content {
+            display: none;
+        }
+
+        /* Contenido de la carta */
+        .card-content {
+            padding: 4px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+        }
+
+        .card-name {
+            font-size: 9px;
+            font-weight: bold;
+            text-align: center;
+            border-bottom: 1px solid #333;
+            padding-bottom: 2px;
+            margin-bottom: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .card-image-placeholder {
+            flex-grow: 1;
+            background-color: #fff;
+            border: 1px solid #999;
+            margin-bottom: 2px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 8px;
+            color: #aaa;
+            overflow: hidden;
+        }
+
+        .card-stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 8px;
+            font-weight: bold;
+            background-color: rgba(255,255,255,0.7);
+            padding: 1px 2px;
+            border-radius: 2px;
+        }
+
+        .atk::before { content: "ATK/"; }
+        .def::before { content: "DEF/"; }
+        
+        .card[data-type="spell"] .card-stats,
+        .card[data-type="trap"] .card-stats {
+            display: none;
+        }
+
+        /* Indicador visual de zona interactuable */
+        .zone.highlight-valid {
+            border-color: #4ade80;
+            background-color: rgba(74, 222, 128, 0.2);
+            box-shadow: 0 0 10px rgba(74, 222, 128, 0.5);
+            cursor: pointer;
+        }
+
+        /* Mensajes superpuestos */
+        #message-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 40px;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 0 0 10px #000, 0 0 20px var(--text-color);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.5s;
+            z-index: 1000;
+            text-align: center;
+        }
+        
+        .show-message {
+            animation: messageAnim 2s forwards;
+        }
+
+        @keyframes messageAnim {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+            20% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+            30% { transform: translate(-50%, -50%) scale(1); }
+            80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(1.1); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- PANEL SUPERIOR -->
+    <div id="info-panel">
+        <div class="player-info" id="opponent-info">
+            <div>Oponente</div>
+            <div class="life-points" id="op-lp">8000</div>
+        </div>
+        
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 5px;">
+            <div id="phase-display">STANDBY PHASE</div>
+            <button id="next-phase-btn">Siguiente Fase</button>
+        </div>
+
+        <div class="player-info" id="player-info">
+            <div class="life-points" id="pl-lp">8000</div>
+            <div>Tú</div>
+        </div>
+    </div>
+
+    <!-- TABLERO PRINCIPAL -->
+    <div id="game-board">
+        <div id="message-overlay">DUEL!</div>
+
+        <!-- ÁREA DEL OPONENTE (Arriba) -->
+        <div class="player-area opponent-area" id="opponent-area">
+            <!-- Mano Oponente (Oculta) -->
+            <div class="hand" id="op-hand"></div>
+            
+            <div class="field-container">
+                <!-- Zonas Izquierdas Op (Extra Deck, Field Spell) - Placeholder por ahora -->
+                <div class="side-zones">
+                    <div class="zone deck-zone"><span class="zone-label">EXTRA</span></div>
+                    <div class="zone spell-zone"><span class="zone-label">FIELD</span></div>
+                </div>
+
+                <!-- Zonas Principales Op -->
+                <div>
+                    <!-- Magias/Trampas Op -->
+                    <div class="zone-row" id="op-st-zones">
+                        <div class="zone spell-zone" data-zone-id="op-st-1"><span class="zone-label">S/T</span></div>
+                        <div class="zone spell-zone" data-zone-id="op-st-2"><span class="zone-label">S/T</span></div>
+                        <div class="zone spell-zone" data-zone-id="op-st-3"><span class="zone-label">S/T</span></div>
+                        <div class="zone spell-zone" data-zone-id="op-st-4"><span class="zone-label">S/T</span></div>
+                        <div class="zone spell-zone" data-zone-id="op-st-5"><span class="zone-label">S/T</span></div>
+                    </div>
+                    <!-- Monstruos Op -->
+                    <div class="zone-row mt-2" id="op-m-zones">
+                        <div class="zone monster-zone" data-zone-id="op-m-1"><span class="zone-label">MONSTER</span></div>
+                        <div class="zone monster-zone" data-zone-id="op-m-2"><span class="zone-label">MONSTER</span></div>
+                        <div class="zone monster-zone" data-zone-id="op-m-3"><span class="zone-label">MONSTER</span></div>
+                        <div class="zone monster-zone" data-zone-id="op-m-4"><span class="zone-label">MONSTER</span></div>
+                        <div class="zone monster-zone" data-zone-id="op-m-5"><span class="zone-label">MONSTER</span></div>
+                    </div>
+                </div>
+
+                <!-- Zonas Derechas Op (Deck, Cementerio) -->
+                <div class="side-zones">
+                    <div class="zone graveyard-zone" id="op-grave"><span class="zone-label">GRAVE</span></div>
+                    <div class="zone deck-zone" id="op-deck"><span class="zone-label">DECK</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ÁREA DEL JUGADOR (Abajo) -->
+        <div class="player-area" id="player-area">
+            <div class="field-container">
+                <!-- Zonas Izquierdas Pl (Field, Extra Deck) -->
+                <div class="side-zones">
+                    <div class="zone spell-zone"><span class="zone-label">FIELD</span></div>
+                    <div class="zone deck-zone"><span class="zone-label">EXTRA</span></div>
+                </div>
+
+                <!-- Zonas Principales Pl -->
+                <div>
+                    <!-- Monstruos Pl -->
+                    <div class="zone-row mb-2" id="pl-m-zones">
+                        <div class="zone monster-zone" data-zone-id="pl-m-1"><span class="zone-label">MONSTER</span></div>
+                        <div class="zone monster-zone" data-zone-id="pl-m-2"><span class="zone-label">MONSTER</span></div>
+                        <div class="zone monster-zone" data-zone-id="pl-m-3"><span class="zone-label">MONSTER</span></div>
+                        <div class="zone monster-zone" data-zone-id="pl-m-4"><span class="zone-label">MONSTER</span></div>
+                        <div class="zone monster-zone" data-zone-id="pl-m-5"><span class="zone-label">MONSTER</span></div>
+                    </div>
+                    <!-- Magias/Trampas Pl -->
+                    <div class="zone-row" id="pl-st-zones">
+                        <div class="zone spell-zone" data-zone-id="pl-st-1"><span class="zone-label">S/T</span></div>
+                        <div class="zone spell-zone" data-zone-id="pl-st-2"><span class="zone-label">S/T</span></div>
+                        <div class="zone spell-zone" data-zone-id="pl-st-3"><span class="zone-label">S/T</span></div>
+                        <div class="zone spell-zone" data-zone-id="pl-st-4"><span class="zone-label">S/T</span></div>
+                        <div class="zone spell-zone" data-zone-id="pl-st-5"><span class="zone-label">S/T</span></div>
+                    </div>
+                </div>
+
+                <!-- Zonas Derechas Pl (Cementerio, Deck) -->
+                <div class="side-zones">
+                    <div class="zone deck-zone" id="pl-deck"><span class="zone-label">DECK</span></div>
+                    <div class="zone graveyard-zone" id="pl-grave"><span class="zone-label">GRAVE</span></div>
+                </div>
+            </div>
+
+            <!-- Mano Jugador -->
+            <div class="hand" id="pl-hand"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. BASE DE DATOS DE CARTAS ---
+        // Usamos un objeto para definir las propiedades.
+        const CardDatabase = {
+            "m001": { id: "m001", name: "Dragón Blanco", type: "monster", atk: 3000, def: 2500, level: 8, imageText: "Dragón" },
+            "m002": { id: "m002", name: "Mago Oscuro", type: "monster", atk: 2500, def: 2100, level: 7, imageText: "Mago" },
+            "m003": { id: "m003", name: "Guerrero Celta", type: "monster", atk: 1400, def: 1200, level: 4, imageText: "Espada" },
+            "m004": { id: "m004", name: "Kuriboh", type: "monster", atk: 300, def: 200, level: 1, imageText: "Pelusa" },
+            "s001": { id: "s001", name: "Agujero Oscuro", type: "spell", effect: "destroy_all", imageText: "Vórtice" },
+            "s002": { id: "s002", name: "Monstruo Renacido", type: "spell", effect: "revive", imageText: "Ankh" }
+        };
+
+        // --- 2. MÁQUINA DE ESTADOS (FASES DEL TURNO) ---
+        const Phases = {
+            DRAW: "DRAW PHASE",
+            STANDBY: "STANDBY PHASE",
+            MAIN1: "MAIN PHASE 1",
+            BATTLE: "BATTLE PHASE",
+            MAIN2: "MAIN PHASE 2",
+            END: "END PHASE"
+        };
+        
+        const PhaseOrder = [Phases.DRAW, Phases.STANDBY, Phases.MAIN1, Phases.BATTLE, Phases.MAIN2, Phases.END];
+
+        // Estado Global del Juego
+        const GameState = {
+            currentPlayer: "player", // "player" o "opponent"
+            currentPhaseIndex: 0,
+            turn: 1,
+            selectedCardElement: null, // Referencia al DOM de la carta seleccionada en mano
+            hasNormalSummoned: false, // Regla: 1 invocación normal por turno
+            
+            // Estado de las zonas (null significa vacía, objeto indica carta)
+            board: {
+                player: {
+                    monsterZones: [null, null, null, null, null],
+                    spellTrapZones: [null, null, null, null, null]
+                },
+                opponent: {
+                    monsterZones: [null, null, null, null, null],
+                    spellTrapZones: [null, null, null, null, null]
+                }
+            }
+        };
+
+        // Arreglos simulando Decks físicos
+        let playerDeck = ["m003", "m003", "m004", "s001", "m001", "s002", "m002"];
+        let opponentDeck = ["m003", "m004", "m001", "s001", "m002"];
+
+        // Elementos DOM
+        const phaseDisplay = document.getElementById('phase-display');
+        const nextPhaseBtn = document.getElementById('next-phase-btn');
+        const playerHandEl = document.getElementById('pl-hand');
+        const messageOverlay = document.getElementById('message-overlay');
+
+
+        // --- 3. FUNCIONES DE UTILIDAD PARA CARTAS ---
+        
+        // Crea el elemento visual HTML de una carta
+        function createCardElement(cardId, isFaceDown = false, isOpponent = false) {
+            const cardData = CardDatabase[cardId];
+            if (!cardData) return null;
+
+            const cardEl = document.createElement('div');
+            cardEl.className = `card ${isFaceDown ? 'face-down' : ''}`;
+            cardEl.dataset.id = cardId;
+            cardEl.dataset.type = cardData.type;
+            
+            // Efecto visual para solapamiento en mano
+            if (!isFaceDown && !isOpponent) {
+               cardEl.style.marginLeft = "-20px"; 
+            }
+
+            // Estructura interna de la carta
+            cardEl.innerHTML = `
+                <div class="card-content">
+                    <div class="card-name">${cardData.name}</div>
+                    <div class="card-image-placeholder">${cardData.imageText}</div>
+                    <div class="card-stats">
+                        <span class="atk">${cardData.atk !== undefined ? cardData.atk : ''}</span>
+                        <span class="def">${cardData.def !== undefined ? cardData.def : ''}</span>
+                    </div>
+                </div>
+            `;
+
+            // Interacción: Clic en carta de la mano del jugador
+            if (!isOpponent) {
+                cardEl.addEventListener('click', (e) => {
+                    // Solo interactuar en Main Phase y si está en la mano (padre es pl-hand)
+                    if ((GameState.currentPhaseIndex === 2 || GameState.currentPhaseIndex === 4) && cardEl.parentElement.id === 'pl-hand') {
+                        selectCardInHand(cardEl);
+                    }
+                });
+            }
+
+            return cardEl;
+        }
+
+        // Mostrar mensaje en el centro de la pantalla
+        function showMessage(text) {
+            messageOverlay.textContent = text;
+            messageOverlay.classList.remove('show-message');
+            void messageOverlay.offsetWidth; // Trigger reflow para reiniciar animación
+            messageOverlay.classList.add('show-message');
+        }
+
+        // --- 4. CONTROL DE TURNOS Y FASES ---
+
+        function updatePhaseDisplay() {
+            const currentPhase = PhaseOrder[GameState.currentPhaseIndex];
+            phaseDisplay.textContent = currentPhase;
+            
+            // Color según fase
+            if (currentPhase === Phases.BATTLE) phaseDisplay.style.color = '#ef4444'; // Rojo
+            else if (currentPhase.includes('MAIN')) phaseDisplay.style.color = '#4ade80'; // Verde
+            else phaseDisplay.style.color = '#facc15'; // Amarillo
+
+            // Desactivar selecciones si no estamos en Main Phase
+            if (!currentPhase.includes('MAIN')) {
+                deselectCurrentCard();
+            }
+            
+            // Habilitar/Deshabilitar botón según turno (simulando que) el oponente no avanza fases manualmente
+            nextPhaseBtn.disabled = GameState.currentPlayer === "opponent";
+        }        
+    
